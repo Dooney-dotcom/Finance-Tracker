@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { usePopover } from './Controls'
 
 /** Category icons: stroked paths on the 20px grid, 1.75 stroke, round caps, like the tab bar. Keys are stored in categories.icon. */
@@ -43,8 +43,12 @@ export function Glyph({ icon, color, className = 'glyph' }: { icon: string | nul
   return <svg className={className} viewBox="0 0 20 20" aria-hidden="true" style={{ stroke: color ?? 'currentColor' }} dangerouslySetInnerHTML={{ __html: d }} />
 }
 
-/** The record's tile: the category icon on a grey tile, or an orange "?" when the record has no category. */
-export function RecordIcon({ category }: { category?: { icon: string | null; color: string | null } }) {
+/** The record's tile: the brand's logo when the merchant is well known, else the category icon, else an orange "?". */
+export function RecordIcon({ category, brand }: { category?: { icon: string | null; color: string | null }; brand?: string | null }) {
+  const [failed, setFailed] = useState<string | null>(null)
+  if (brand && failed !== brand) {
+    return <span className="rec-ico logo"><img src={`${import.meta.env.VITE_API_URL}/api/logos/${brand}`} alt="" loading="lazy" onError={() => setFailed(brand)} /></span>
+  }
   return category
     ? <span className="rec-ico"><Glyph icon={category.icon} color={category.color} /></span>
     : <span className="rec-ico gap"><Glyph icon={undefined} color="var(--ochre)" /></span>

@@ -574,6 +574,9 @@ select.plain.unset { color: var(--ink-2); }
 .rec-row:hover::before, .rec-row:hover + .rec-row::before { opacity: 0; }
 
 .rec-ico { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--fill); }
+/* logos are drawn for a white ground, so the tile stays white in dark mode too */
+.rec-ico.logo { background: #fff; box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.1); }
+.rec-ico.logo img { width: 30px; height: 30px; border-radius: 7px; }
 .rec-ico.gap { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ochre) 60%, transparent); }
 .glyph { width: 24px; height: 24px; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .glyph.mini { width: 14px; height: 14px; stroke-width: 2; flex: none; }

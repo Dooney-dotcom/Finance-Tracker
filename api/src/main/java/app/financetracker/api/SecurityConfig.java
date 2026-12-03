@@ -32,6 +32,8 @@ class SecurityConfig {
 			.cors(c -> c.configurationSource(corsSource))
 			.authorizeHttpRequests(a -> a
 				.requestMatchers("/actuator/health").permitAll()
+				// Fixed public brand logos for <img>, which cannot carry a bearer token. No user data.
+				.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/logos/*").permitAll()
 				.anyRequest().authenticated())
 			.oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))
 			.build();

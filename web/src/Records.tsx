@@ -176,7 +176,7 @@ export function RecordsList({ lists, onListsChanged }: { lists: Lists; onListsCh
                   const kind = r.type === 'Income' ? 'income' : 'expense'
                   return (
                     <li key={r.id} className="rec-row" onClick={(e) => { if (!(e.target as HTMLElement).closest('select, button')) setEditing(r) }}>
-                      <RecordIcon category={cat} />
+                      <RecordIcon category={cat} brand={r.brand} />
                       <div className="rec-main">
                         <button className="row-open" onClick={() => setEditing(r)}>{r.description}</button>
                         {r.notes && <span className="rec-note">{r.notes}</span>}

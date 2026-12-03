@@ -47,9 +47,9 @@ class RecordsController {
 	private static final Set<String> REASONS = Set.of("Impulse", "Boredom", "Stress", "Social / FOMO", "Discount", "Convenience", "Habit");
 	private static final int LIMIT = 2000;
 
-	/** `dateTime` is Europe/Rome wall time; null when the exact date is unknown. */
+	/** `dateTime` is Europe/Rome wall time; null when the exact date is unknown. `brand` is output only: a {@link Brands} key. */
 	record Rec(UUID id, String description, BigDecimal amount, String type, LocalDateTime dateTime, LocalDate month,
-			UUID categoryId, UUID paymentMethodId, String avoidable, String recurrence, String reason, String notes) {}
+			UUID categoryId, UUID paymentMethodId, String avoidable, String recurrence, String reason, String notes, String brand) {}
 
 	record Page(List<Rec> records, boolean truncated) {}
 
@@ -106,7 +106,7 @@ class RecordsController {
 		List<Rec> rows = db.run(jwt, s -> s.sql(sql).params(p).query((rs, i) -> new Rec(
 			rs.getObject(1, UUID.class), rs.getString(2), rs.getBigDecimal(3), rs.getString(4),
 			rs.getObject(5, LocalDateTime.class), rs.getObject(6, LocalDate.class),
-			rs.getObject(7, UUID.class), rs.getObject(8, UUID.class), rs.getString(9), rs.getString(10), rs.getString(11), rs.getString(12))).list());
+			rs.getObject(7, UUID.class), rs.getObject(8, UUID.class), rs.getString(9), rs.getString(10), rs.getString(11), rs.getString(12), Brands.match(rs.getString(2)))).list());
 		boolean truncated = rows.size() > LIMIT;
 		return new Page(truncated ? rows.subList(0, LIMIT) : rows, truncated);
 	}
@@ -235,7 +235,7 @@ class RecordsController {
 		if (rows.isEmpty() || rows.size() > 5000) throw bad("Nothing to import, or too many rows at once.");
 		List<Rec> recs = rows.stream().map(r -> {
 			if (r.dateTime() == null) throw bad("Every imported row needs a date.");
-			return validate(new Rec(null, r.description(), r.amount(), r.type(), r.dateTime(), null, r.categoryId(), null, null, null, null, null));
+			return validate(new Rec(null, r.description(), r.amount(), r.type(), r.dateTime(), null, r.categoryId(), null, null, null, null, null, null));
 		}).toList();
 		UUID uid = user(jwt);
 		return db.run(jwt, s -> {
@@ -283,7 +283,7 @@ class RecordsController {
 		String reason = in.reason() == null ? null : checkIn(in.reason(), REASONS, "reason");
 		String notes = in.notes() == null || in.notes().isBlank() ? null : in.notes().trim();
 		if (notes != null && notes.length() > 2000) throw bad("Notes can be up to 2,000 characters.");
-		return new Rec(in.id(), description, amount, type, in.dateTime(), month, in.categoryId(), in.paymentMethodId(), avoidable, recurrence, reason, notes);
+		return new Rec(in.id(), description, amount, type, in.dateTime(), month, in.categoryId(), in.paymentMethodId(), avoidable, recurrence, reason, notes, null);
 	}
 
 	private static String checkType(String type) {
