@@ -10,18 +10,19 @@ import java.util.stream.Collectors;
 
 /**
  * Well-known merchants, recognised by a whole word or phrase anywhere in a record's description
- * ("Spesa Conad", "Bolletta Fastweb"). Only these domains are ever fetched for logos.
+ * ("Spesa Conad", "Bolletta Fastweb"). Only these are ever fetched for logos: from Google's favicon
+ * service by domain, or from a pinned icon URL where that service only has a blurry one.
  */
 final class Brands {
 
-	record Brand(String key, String domain, List<String> words) {}
+	record Brand(String key, String domain, String icon, List<String> words) {}
 
 	static final List<Brand> ALL = List.of(
 		b("airbnb", "airbnb.com", "airbnb"),
 		b("aliexpress", "aliexpress.com", "aliexpress"),
 		b("amazon", "amazon.it", "amazon", "amzn"),
 		b("anthropic", "anthropic.com", "anthropic", "claude.ai"),
-		b("apple", "apple.com", "apple", "icloud", "iphone", "app store"),
+		pinned("apple", "apple.com", "https://www.apple.com/apple-touch-icon.png", "apple", "icloud", "iphone", "app store"),
 		b("atm", "atm.it", "atm", "azienda trasporti milanesi"),
 		b("autostrade", "autostrade.it", "autostrade", "telepass"),
 		b("booking", "booking.com", "booking"),
@@ -35,7 +36,7 @@ final class Brands {
 		b("dm", "dm-drogeriemarkt.it", "dm", "dm drogerie"),
 		b("easyjet", "easyjet.com", "easyjet"),
 		b("efarma", "efarma.com", "efarma"),
-		b("enel", "enel.it", "enel"),
+		pinned("enel", "enel.it", "https://www.enel.it/apple-touch-icon.png", "enel"),
 		b("eni", "eni.com", "eni", "enilive"),
 		b("esselunga", "esselungaacasa.it", "esselunga"),
 		b("famila", "famila.it", "famila"),
@@ -46,13 +47,13 @@ final class Brands {
 		b("google", "google.com", "google"),
 		b("grandvision", "grandvision.it", "grandvision"),
 		b("hm", "hm.com", "h&m", "h & m"),
-		b("ikea", "ikea.it", "ikea"),
+		pinned("ikea", "ikea.it", "https://icon.horse/icon/ikea.com", "ikea"),
 		b("iliad", "iliad.it", "iliad"),
 		b("ins", "insmercato.it", "in's", "ins mercato"),
 		b("italo", "italotreno.com", "italo", "italotreno", "italo treno"),
 		b("justeat", "justeat.it", "just eat", "justeat"),
 		b("kiko", "kiko.it", "kiko"),
-		b("lidl", "lidl.it", "lidl"),
+		pinned("lidl", "lidl.it", "https://www.lidl.it/apple-touch-icon.png", "lidl"),
 		b("mcdonalds", "mcdonalds.it", "mcdonald's", "mcdonalds", "mc donald's"),
 		b("mcfit", "mcfit.com", "mcfit"),
 		b("mediaworld", "mediaworld.it", "mediaworld"),
@@ -66,11 +67,11 @@ final class Brands {
 		b("pullandbear", "pullandbear.com", "pull&bear", "pull & bear", "pull and bear"),
 		b("puma", "puma.com", "puma"),
 		b("ridemovi", "ridemovi.com", "ridemovi"),
-		b("rituals", "rituals.com", "rituals"),
+		pinned("rituals", "rituals.com", "https://www.rituals.com/apple-touch-icon.png", "rituals"),
 		b("ryanair", "ryanair.com", "ryanair"),
 		b("sephora", "sephora.com", "sephora"),
 		b("spliiit", "spliiit.com", "spliiit"),
-		b("spotify", "spotify.com", "spotify"),
+		pinned("spotify", "spotify.com", "https://icon.horse/icon/spotify.com", "spotify"),
 		b("starbucks", "starbucks.com", "starbucks"),
 		b("terranova", "terranovastyle.com", "terranova"),
 		b("tigota", "tigota.it", "tigotà", "tigota"),
@@ -115,6 +116,11 @@ final class Brands {
 	}
 
 	private static Brand b(String key, String domain, String... words) {
-		return new Brand(key, domain, List.of(words));
+		return new Brand(key, domain, null, List.of(words));
+	}
+
+	/** Checked by hand: the favicon service only has 16–64px for these, the pinned icon is 96px or more. */
+	private static Brand pinned(String key, String domain, String icon, String... words) {
+		return new Brand(key, domain, icon, List.of(words));
 	}
 }

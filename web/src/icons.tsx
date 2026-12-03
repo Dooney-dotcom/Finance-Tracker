@@ -43,11 +43,14 @@ export function Glyph({ icon, color, className = 'glyph' }: { icon: string | nul
   return <svg className={className} viewBox="0 0 20 20" aria-hidden="true" style={{ stroke: color ?? 'currentColor' }} dangerouslySetInnerHTML={{ __html: d }} />
 }
 
+/** Bump when logo sources change: browsers keep logos for a week. */
+const LOGO_VERSION = 2
+
 /** The record's tile: the brand's logo when the merchant is well known, else the category icon, else an orange "?". */
 export function RecordIcon({ category, brand }: { category?: { icon: string | null; color: string | null }; brand?: string | null }) {
   const [failed, setFailed] = useState<string | null>(null)
   if (brand && failed !== brand) {
-    return <span className="rec-ico logo"><img src={`${import.meta.env.VITE_API_URL}/api/logos/${brand}`} alt="" loading="lazy" onError={() => setFailed(brand)} /></span>
+    return <span className="rec-ico logo"><img src={`${import.meta.env.VITE_API_URL}/api/logos/${brand}?v=${LOGO_VERSION}`} alt="" loading="lazy" onError={() => setFailed(brand)} /></span>
   }
   return category
     ? <span className="rec-ico"><Glyph icon={category.icon} color={category.color} /></span>
