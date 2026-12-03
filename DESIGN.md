@@ -280,7 +280,7 @@ Soft capsules that press in.
 
 ### Chips
 - **Style:** `fill` capsule, caption type, tabular. `up` takes `expense-text`, `down` takes `ink-2`.
-- **Record tags:** the feed's category, avoidable and how-often fields are native selects dressed as 26px chips, so a fix stays one click. A missing value is `ochre-wash` with a 1px `ochre` ring and `ink` text, like an active filter. Avoidable carries a three-step bar (Yes fills `expense`, Partly two steps of `expense-soft`); the usual "One-off" is an outlined chip with no fill.
+- **Record tags:** the feed's category, avoidable and how-often fields are native selects dressed as 26px chips, so a fix stays one click. A missing value is `ochre-wash` with a 1px `ochre` ring and `ink` text, like an active filter. Avoidable carries a three-step bar (Yes fills `expense`, Partly two steps of `expense-soft`, No, shown as "Needed", fills `expected` green: the one place green means "fine" rather than "planned"); the usual "One-off" is an outlined chip with no fill.
 
 ### Cards / Containers
 - **Corner Style:** 24px (`card`).
