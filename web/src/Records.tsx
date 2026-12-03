@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { api, ApiError, fmtDate, money, REASONS, RECURRENCE, shift, today, type Category, type Lists, type Rec } from './lib'
+import { api, ApiError, fmtDate, money, REASONS, RECURRENCE, shift, signed, today, type Category, type Lists, type Rec } from './lib'
 import { Chevron } from './Dashboard'
 import { DateField, Loading, MonthField, Sk } from './Controls'
+import { Glyph, RecordIcon } from './icons'
 
 type Filters = {
   monthFrom?: string; monthTo?: string; dateFrom?: string; dateTo?: string
@@ -28,6 +29,25 @@ function rangeLabel(f: Filters) {
   if (f.monthFrom === f.monthTo) return fmtDate(f.monthFrom!, { month: 'long', year: 'numeric' })
   if (f.monthFrom?.slice(0, 4) === f.monthTo?.slice(0, 4) && f.monthFrom?.slice(5, 7) === '01' && f.monthTo?.slice(5, 7) === '12') return f.monthFrom!.slice(0, 4)
   return `${fmtDate(f.monthFrom!, { month: 'short', year: 'numeric' })} – ${fmtDate(f.monthTo!, { month: 'short', year: 'numeric' })}`
+}
+
+/** Groups records, in the order the API sends them, by local day; records with no date get a bucket for their month. */
+function byDay(rows: Rec[]) {
+  const thisYear = today().slice(0, 4)
+  const groups = new Map<string, { key: string; label: string; recs: Rec[] }>()
+  for (const r of rows) {
+    const day = r.dateTime?.slice(0, 10)
+    const key = day ?? 'm' + r.month
+    let g = groups.get(key)
+    if (!g) {
+      const label = day
+        ? fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long', ...(day.slice(0, 4) !== thisYear && { year: 'numeric' }) })
+        : `No exact date · ${fmtDate(r.month, { month: 'long', year: 'numeric' })}`
+      groups.set(key, g = { key, label, recs: [] })
+    }
+    g.recs.push(r)
+  }
+  return [...groups.values()]
 }
 
 export function Swatch({ color }: { color: string | null | undefined }) {
@@ -127,52 +147,57 @@ export function RecordsList({ lists, onListsChanged }: { lists: Lists; onListsCh
       )}
 
       {rows && rows.length > 0 && (
-        <div className={'table-wrap' + (loading ? ' stale' : '')}>
-          <table className="records">
-            <RecordsHead />
-            <tbody>
-              {rows.map((r) => {
-                const cat = r.categoryId ? catById.get(r.categoryId) : undefined
-                const kind = r.type === 'Income' ? 'income' : 'expense'
-                return (
-                  <tr key={r.id} onClick={(e) => { if (!(e.target as HTMLElement).closest('select, button')) setEditing(r) }}>
-                    <td className="date">
-                      {r.dateTime
-                        ? <>{fmtDate(r.dateTime.slice(0, 10), { weekday: 'short', day: 'numeric', month: 'short' })}<span className="muted"> {r.dateTime.slice(11, 16)}</span></>
-                        : <span className="muted">No date · {fmtDate(r.month, { month: 'short' })}</span>}
-                    </td>
-                    <td className="desc"><button className="row-open" onClick={() => setEditing(r)}>{r.description}</button>{r.notes && <span className="muted small"> · {r.notes}</span>}</td>
-                    <td>
-                      <span className="cell-select"><Swatch color={cat ? cat.color : null} />
-                        <select aria-label={`Category for ${r.description}`} value={r.categoryId ?? ''} onChange={(e) => patch(r, { categoryId: e.target.value || null })}>
-                          <option value="">Uncategorised</option>
-                          {lists.categories.filter((c) => c.kind === kind).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                        </select>
-                      </span>
-                    </td>
-                    <td>{r.paymentMethodId ? pmById.get(r.paymentMethodId)?.name : <span className="muted">—</span>}</td>
-                    <td>
-                      {r.type === 'Expense' && (
-                        <select className={'plain' + (r.avoidable ? '' : ' unset')} aria-label={`Avoidable for ${r.description}`} value={r.avoidable ?? ''}
-                          onChange={(e) => patch(r, { avoidable: (e.target.value || null) as Rec['avoidable'] })}>
-                          <option value="">Not tagged</option><option>Yes</option><option>Partly</option><option>No</option>
-                        </select>
-                      )}
-                    </td>
-                    <td>
-                      {r.type === 'Expense' && (
-                        <select className={'plain' + (r.recurrence ? '' : ' unset')} aria-label={`How often for ${r.description}`} value={r.recurrence ?? ''}
-                          onChange={(e) => patch(r, { recurrence: (e.target.value || null) as Rec['recurrence'] })}>
-                          <option value="">How often?</option>{RECURRENCE.map((v) => <option key={v}>{v}</option>)}
-                        </select>
-                      )}
-                    </td>
-                    <td className={'num amt' + (r.type === 'Income' ? ' pos' : '')}>{r.type === 'Income' ? '+' : '−'}{money(r.amount)}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+        <div className={'feed' + (loading ? ' stale' : '')}>
+          {byDay(rows).map(({ key, label, recs }) => (
+            <section className="day-card" key={key} aria-label={label}>
+              <h2 className="day-head"><span>{label}</span><span className="num">{signed(recs.reduce((s, r) => s + (r.type === 'Income' ? r.amount : -r.amount), 0))}</span></h2>
+              <ul>
+                {recs.map((r) => {
+                  const cat = r.categoryId ? catById.get(r.categoryId) : undefined
+                  const kind = r.type === 'Income' ? 'income' : 'expense'
+                  return (
+                    <li key={r.id} className="rec-row" onClick={(e) => { if (!(e.target as HTMLElement).closest('select, button')) setEditing(r) }}>
+                      <RecordIcon category={cat} />
+                      <div className="rec-main">
+                        <button className="row-open" onClick={() => setEditing(r)}>{r.description}</button>
+                        {r.notes && <span className="rec-note">{r.notes}</span>}
+                        <div className="rec-tags">
+                          <span className={'tag' + (cat ? '' : ' unset')}>
+                            {cat && <Glyph icon={cat.icon} color={cat.color} className="glyph mini" />}
+                            <select aria-label={`Category for ${r.description}`} value={r.categoryId ?? ''} onChange={(e) => patch(r, { categoryId: e.target.value || null })}>
+                              <option value="">Add category</option>
+                              {lists.categories.filter((c) => c.kind === kind).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                            </select>
+                          </span>
+                          {r.type === 'Expense' && (
+                            <span className={'tag' + (r.avoidable ? ` av-${r.avoidable.toLowerCase()}` : ' unset')}>
+                              {r.avoidable && <span className="av-bar" aria-hidden="true"><i /><i /><i /></span>}
+                              <select aria-label={`Avoidable for ${r.description}`} value={r.avoidable ?? ''}
+                                onChange={(e) => patch(r, { avoidable: (e.target.value || null) as Rec['avoidable'] })}>
+                                <option value="">Tag avoidable</option><option value="Yes">Avoidable</option><option value="Partly">Partly avoidable</option><option value="No">Needed</option>
+                              </select>
+                            </span>
+                          )}
+                          {r.type === 'Expense' && (
+                            <span className={'tag' + (!r.recurrence ? ' unset' : r.recurrence === 'One-off' ? ' quiet' : '')}>
+                              <select aria-label={`How often for ${r.description}`} value={r.recurrence ?? ''}
+                                onChange={(e) => patch(r, { recurrence: (e.target.value || null) as Rec['recurrence'] })}>
+                                <option value="">How often?</option>{RECURRENCE.map((v) => <option key={v}>{v}</option>)}
+                              </select>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="rec-side">
+                        <span className={'amt' + (r.type === 'Income' ? ' pos' : '')}>{r.type === 'Income' ? '+' : '−'}{money(r.amount)}</span>
+                        <small>{[r.dateTime?.slice(11, 16), r.paymentMethodId ? pmById.get(r.paymentMethodId)?.name : null].filter(Boolean).join(' · ')}</small>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ))}
         </div>
       )}
       {!rows && loading && <RecordsSkeleton />}
@@ -350,23 +375,24 @@ export function RecordPanel({ rec, lists, defaultDate, onClose, onSaved }:
   )
 }
 
-const RecordsHead = () => (
-  <thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Category</th><th scope="col">Paid with</th><th scope="col">Avoidable</th><th scope="col">How often</th><th scope="col" className="num">Amount</th></tr></thead>
-)
-
-/** The records table with placeholder rows, sized like real ones (a select is the tallest cell). */
+/** The feed with placeholder rows, sized like real ones. */
 export function RecordsSkeleton() {
-  const widths = ['70%', '85%', '60%', '50%', '55%', '55%', '60%']
   return (
-    <Loading label="records" className="table-wrap">
-      <table className="records">
-        <RecordsHead />
-        <tbody>
-          {Array.from({ length: 8 }, (_, r) => (
-            <tr key={r}>{widths.map((w, c) => <td key={c} style={{ height: 50 }}><Sk w={c === 1 ? `${50 + ((r * 17) % 40)}%` : w} /></td>)}</tr>
-          ))}
-        </tbody>
-      </table>
+    <Loading label="records" className="feed">
+      {[3, 4].map((n, d) => (
+        <div className="day-card" key={d}>
+          <div className="day-head"><Sk w={160} /></div>
+          <ul>
+            {Array.from({ length: n }, (_, r) => (
+              <li key={r} className="rec-row">
+                <Sk shape="block" w={44} h={44} />
+                <div className="rec-main"><Sk w={`${35 + ((r * 17) % 30)}%`} /><div className="rec-tags"><Sk w={90} h={24} /><Sk w={80} h={24} /></div></div>
+                <div className="rec-side"><Sk w={70} /></div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </Loading>
   )
 }

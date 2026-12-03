@@ -17,7 +17,7 @@ export function Icon({ name }: { name: 'calendar' | 'left' | 'right' | 'check' |
 }
 
 /** Places a popover under its trigger, kept inside the viewport. */
-function usePopover(anchor: RefObject<HTMLElement | null>) {
+export function usePopover(anchor: RefObject<HTMLElement | null>) {
   const pop = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   useLayoutEffect(() => {

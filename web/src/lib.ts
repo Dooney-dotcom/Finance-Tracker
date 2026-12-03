@@ -88,7 +88,7 @@ export interface Rec {
   reason: string | null
   notes: string | null
 }
-export interface Category { id: string; name: string; kind: 'expense' | 'income'; color: string | null; records: number }
+export interface Category { id: string; name: string; kind: 'expense' | 'income'; color: string | null; icon: string | null; records: number }
 export interface Method { id: string; name: string; records: number }
 export interface Lists { categories: Category[]; paymentMethods: Method[] }
 export const RECURRENCE = ['Fixed', 'Recurring', 'One-off'] as const
