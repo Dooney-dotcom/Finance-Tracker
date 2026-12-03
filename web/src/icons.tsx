@@ -69,3 +69,15 @@ export function IconField({ label, value, color, onChange }: { label: string; va
     </>
   )
 }
+
+/** Interface icons, same grid and stroke as the category set. */
+const UI = {
+  search: '<circle cx="9" cy="9" r="5"/><path d="m13 13 3.5 3.5"/>',
+  filter: '<path d="M3.5 6h13M6 10h8M8.5 14h3"/>',
+  plus: '<path d="M10 4.5v11M4.5 10h11"/>',
+  import: '<path d="M10 3.5v9M6.5 9 10 12.5 13.5 9"/><path d="M3.5 12.5v2a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-2"/>',
+  close: '<path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/>',
+}
+export function Icon({ name }: { name: keyof typeof UI }) {
+  return <svg className="ui-icon" viewBox="0 0 20 20" aria-hidden="true" dangerouslySetInnerHTML={{ __html: UI[name] }} />
+}

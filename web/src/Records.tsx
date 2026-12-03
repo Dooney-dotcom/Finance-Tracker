@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { api, ApiError, fmtDate, money, REASONS, RECURRENCE, shift, signed, today, type Category, type Lists, type Rec } from './lib'
 import { Chevron } from './Dashboard'
-import { DateField, Loading, MonthField, Sk } from './Controls'
-import { Glyph, RecordIcon } from './icons'
+import { DateField, Loading, MonthField, Sk, usePopover } from './Controls'
+import { Glyph, Icon, RecordIcon } from './icons'
 
 type Filters = {
   monthFrom?: string; monthTo?: string; dateFrom?: string; dateTo?: string
@@ -91,6 +91,13 @@ export function RecordsList({ lists, onListsChanged }: { lists: Lists; onListsCh
   const singleMonth = !f.dateFrom && !f.dateTo && f.monthFrom && f.monthFrom === f.monthTo
   const totals = (rows ?? []).reduce((t, r) => (r.type === 'Income' ? { ...t, inc: t.inc + r.amount } : { ...t, exp: t.exp + r.amount }), { inc: 0, exp: 0 })
   const filtered = !!(f.category || f.paymentMethod || f.type || f.avoidable || f.recurrence || f.q)
+  const allTime = !f.monthFrom && !f.monthTo && !f.dateFrom && !f.dateTo
+  const groups: FilterGroup[] = [
+    { key: 'category', label: 'Category', options: [['none', 'Uncategorised'], ...lists.categories.map((c) => [c.id, c.kind === 'income' ? `${c.name} (income)` : c.name, c.color] as Opt)] },
+    { key: 'paymentMethod', label: 'Paid with', options: [['none', 'Not set'], ...lists.paymentMethods.map((m) => [m.id, m.name] as Opt)] },
+    { key: 'avoidable', label: 'Avoidable', options: [['untagged', 'Not tagged'], ['Yes', 'Yes'], ['Partly', 'Partly'], ['No', 'No']] },
+    { key: 'recurrence', label: 'How often', options: [['untagged', 'Not tagged'], ...RECURRENCE.map((v) => [v, v] as Opt)] },
+  ]
 
   /** Inline change from the table: save at once, roll back if the server refuses. */
   async function patch(r: Rec, change: Partial<Rec>) {
@@ -102,41 +109,53 @@ export function RecordsList({ lists, onListsChanged }: { lists: Lists; onListsCh
 
   return (
     <>
-      <div className="filter-bar">
+      <header className="rec-head">
         <div className="stepper">
           {singleMonth && <button aria-label="Previous month" onClick={() => set({ monthFrom: shift(f.monthFrom!, 'MONTH', -1), monthTo: shift(f.monthFrom!, 'MONTH', -1) })}><Chevron dir="left" /></button>}
-          <h1 className="period-label">{rangeLabel(f)}</h1>
+          <h1 className="rec-title">{rangeLabel(f)}</h1>
           {singleMonth && <button aria-label="Next month" onClick={() => set({ monthFrom: shift(f.monthFrom!, 'MONTH', 1), monthTo: shift(f.monthFrom!, 'MONTH', 1) })}><Chevron dir="right" /></button>}
         </div>
-        {!singleMonth && <button className="btn ghost" onClick={() => set({ monthFrom: thisMonth(), monthTo: thisMonth(), dateFrom: undefined, dateTo: undefined })}>Back to this month</button>}
-        {singleMonth && <button className="btn ghost" onClick={() => set({ monthFrom: undefined, monthTo: undefined })}>All time</button>}
-        <div className="actions">
-          <a className="btn" href="#/records/import">Import Revolut CSV</a>
-          <button className="btn primary" onClick={() => setEditing('new')}>Add record</button>
+        <div className="seg" role="group" aria-label="Period">
+          <button aria-pressed={!!singleMonth} onClick={() => !singleMonth && set({ monthFrom: thisMonth(), monthTo: thisMonth(), dateFrom: undefined, dateTo: undefined })}>Month</button>
+          <button aria-pressed={allTime} onClick={() => set({ monthFrom: undefined, monthTo: undefined, dateFrom: undefined, dateTo: undefined })}>All time</button>
         </div>
-      </div>
+        <div className="actions">
+          <a className="btn" href="#/records/import"><Icon name="import" />Import CSV</a>
+          <button className="btn primary" onClick={() => setEditing('new')}><Icon name="plus" />Add record</button>
+        </div>
+      </header>
 
-      <div className="filters" role="search">
-        <label className="field inline grow"><span className="sr-only">Search</span>
-          <input type="search" placeholder="Search descriptions and notes" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="rec-bar" role="search">
+        <label className="search-field"><Icon name="search" /><span className="sr-only">Search descriptions and notes</span>
+          <input type="search" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
-        <Select label="Type" value={f.type} onChange={(v) => set({ type: v })} options={[['Expense', 'Expenses'], ['Income', 'Income']]} />
-        <Select label="Category" value={f.category} onChange={(v) => set({ category: v })}
-          options={[['none', 'Uncategorised'], ...lists.categories.map((c) => [c.id, c.kind === 'income' ? `${c.name} (income)` : c.name] as [string, string])]} />
-        <Select label="Paid with" value={f.paymentMethod} onChange={(v) => set({ paymentMethod: v })}
-          options={[['none', 'Not set'], ...lists.paymentMethods.map((m) => [m.id, m.name] as [string, string])]} />
-        <Select label="Avoidable" value={f.avoidable} onChange={(v) => set({ avoidable: v })}
-          options={[['untagged', 'Avoidable: not tagged'], ['Yes', 'Yes'], ['Partly', 'Partly'], ['No', 'No']]} />
-        <Select label="How often" value={f.recurrence} onChange={(v) => set({ recurrence: v })}
-          options={[['untagged', 'How often: not tagged'], ...RECURRENCE.map((v) => [v, v] as [string, string])]} />
-        {filtered && <button className="link" onClick={() => { setQ(''); set({ category: undefined, paymentMethod: undefined, type: undefined, avoidable: undefined, recurrence: undefined, q: undefined }) }}>Clear filters</button>}
+        <div className="seg" role="group" aria-label="Type">
+          {([[undefined, 'All'], ['Expense', 'Expenses'], ['Income', 'Income']] as const).map(([v, l]) => (
+            <button key={l} aria-pressed={f.type === v} onClick={() => set({ type: v })}>{l}</button>
+          ))}
+        </div>
+        <span className="bar-sep" aria-hidden="true" />
+        <FilterMenu groups={groups} f={f} set={set} matches={loading ? null : rows?.length ?? null} />
+        {groups.flatMap((g) => {
+          const v = f[g.key]
+          if (!v) return []
+          return [<span className="filter-chip" key={g.key}><span className="k">{g.label}</span> {g.options.find(([o]) => o === v)?.[1] ?? '—'}
+            <button aria-label={`Remove ${g.label} filter`} onClick={() => set({ [g.key]: undefined })}><Icon name="close" /></button></span>]
+        })}
       </div>
 
       {error && <div className="banner" role="alert"><p>{error}</p><button className="btn" onClick={() => setReload((n) => n + 1)}>Retry</button></div>}
 
-      <p className="tally" aria-live="polite">
-        {rows && <>{rows.length} record{rows.length === 1 ? '' : 's'} · spent <strong>{money(totals.exp)}</strong> · earned <strong>{money(totals.inc)}</strong></>}
-      </p>
+      <div className="rec-totals" aria-live="polite">
+        {rows && <>
+          <dl>
+            <div><dt>Spent</dt><dd>{money(totals.exp)}</dd></div>
+            <div><dt>Earned</dt><dd className="pos">{money(totals.inc)}</dd></div>
+            <div><dt>Net</dt><dd>{signed(totals.inc - totals.exp)}</dd></div>
+          </dl>
+          <p>{rows.length} record{rows.length === 1 ? '' : 's'}</p>
+        </>}
+      </div>
       {truncated && <p className="muted small">Showing the latest 2,000. Narrow the filters to see the rest.</p>}
 
       {rows && rows.length === 0 && !loading && (
@@ -211,14 +230,36 @@ export function RecordsList({ lists, onListsChanged }: { lists: Lists; onListsCh
   )
 }
 
-function Select({ label, value, onChange, options }: { label: string; value?: string; onChange: (v?: string) => void; options: [string, string][] }) {
+type Opt = [value: string, label: string, color?: string | null]
+type FilterGroup = { key: 'category' | 'paymentMethod' | 'avoidable' | 'recurrence'; label: string; options: Opt[] }
+
+/** One Filters button for the four list filters; the panel stays open so several can be set in a row. */
+function FilterMenu({ groups, f, set, matches }: { groups: FilterGroup[]; f: Filters; set: (p: Filters) => void; matches: number | null }) {
+  const anchor = useRef<HTMLButtonElement>(null)
+  const { pop } = usePopover(anchor)
+  const active = groups.filter((g) => f[g.key]).length
   return (
-    <label className="field inline"><span className="sr-only">{label}</span>
-      <select value={value ?? ''} onChange={(e) => onChange(e.target.value || undefined)} className={value ? 'active' : ''}>
-        <option value="">{label}: all</option>
-        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-      </select>
-    </label>
+    <>
+      <button ref={anchor} className="btn small" aria-haspopup="dialog" onClick={() => pop.current?.showPopover()}>
+        <Icon name="filter" />Filters{active > 0 && <span className="count-badge">{active}</span>}
+      </button>
+      <div ref={pop} popover="auto" className="pop filter-pop" role="dialog" aria-label="Filters">
+        {groups.map((g) => (
+          <fieldset key={g.key}>
+            <legend>{g.label}</legend>
+            {g.options.map(([v, l, color]) => (
+              <button key={v} className="opt" aria-pressed={f[g.key] === v} onClick={() => set({ [g.key]: f[g.key] === v ? undefined : v })}>
+                {color && <span className="key" style={{ background: color }} />}{l}
+              </button>
+            ))}
+          </fieldset>
+        ))}
+        <div className="pop-foot filter-foot">
+          <button className="link" disabled={!active} onClick={() => set({ category: undefined, paymentMethod: undefined, avoidable: undefined, recurrence: undefined })}>Clear all</button>
+          <span className="muted small">{matches === null ? '…' : `${matches} record${matches === 1 ? '' : 's'} match`}</span>
+        </div>
+      </div>
+    </>
   )
 }
 

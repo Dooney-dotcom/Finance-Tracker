@@ -303,7 +303,9 @@ Soft capsules that press in.
 - **Subtabs** (Records sections) are a segmented control styled as links.
 
 ### Toolbars
-Regular-glass capsules at 28px radius, sticky under the top bar, fit-content above 720px. The period toolbar holds the Day/Week/Month/Year segmented control, the stepper (36px round ghost buttons around the period label) and Today. The filter toolbar holds capsule selects and search; an active filter turns `ochre-wash` with a 1.5px `ochre` inset.
+Regular-glass capsules at 28px radius, sticky under the top bar, fit-content above 720px. The period toolbar holds the Day/Week/Month/Year segmented control, the stepper (36px round ghost buttons around the period label) and Today. On Calendar, the filter toolbar holds capsule selects and search; an active filter turns `ochre-wash` with a 1.5px `ochre` inset.
+
+Records has a two-tier header instead. The period is the page title (2rem, between the stepper arrows) with a Month / All time segmented control, and Import CSV and Add record sit at the right edge, outside any glass. Below, one sticky regular-glass bar holds search, an All / Expenses / Income segmented control and a **Filters** button that opens a strong-glass panel of option capsules (selected fills `ink`). Each active filter appears in the bar as a removable chip in the same `ochre-wash` treatment, and the Filters button carries an `ochre` count badge. Spent, Earned and Net sit under the bar as three Period-size figures.
 
 ### Chart readout
 A regular-glass card (16px radius, min 176px) that follows the cursor over a chart, listing series with 8px dots and tabular right-aligned values. Charts themselves are hand-drawn SVG reading colour tokens; text gets a 4px `paper` halo; income and expense planes overlap with `multiply` blending in light and none in dark. Every chart keeps a "table" disclosure below it.

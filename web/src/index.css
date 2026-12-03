@@ -109,7 +109,7 @@ table, .tick, .amt, .io dd, .readout b, .legend b, .day-list span:last-child { f
 h1, h2, h3 { letter-spacing: -0.02em; text-wrap: balance; }
 
 /* ---------- the glass layer ---------- */
-.tabs, .account-link, .period-bar, .filter-bar, .readout, .sticky-actions {
+.tabs, .account-link, .period-bar, .filter-bar, .rec-bar, .readout, .sticky-actions {
   background: var(--glass);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-edge), var(--glass-shadow);
@@ -311,6 +311,7 @@ input::placeholder, textarea::placeholder { color: var(--ink-2); opacity: 1; }
 
 /* ---------- segmented controls: the selection is a droplet that slides ---------- */
 .seg, .subtabs {
+  anchor-scope: --seg-on; /* several segmented controls on one page each keep their own droplet */
   position: relative; display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--fill);
 }
 .seg button, .subtabs a {
@@ -495,6 +496,44 @@ details[open] > summary::before { rotate: 0deg; }
 .filters select { width: auto; max-width: 220px; border-radius: 999px; }
 .filters input[type='search'] { border-radius: 999px; padding-left: 18px; }
 .filters select.active { background-color: var(--ochre-wash); box-shadow: inset 0 0 0 1.5px var(--ochre); font-weight: 600; }
+/* records header: the period is the page title; one glass bar holds search, type and filters */
+.rec-head { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.rec-title { margin: 0; font-size: 2rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; min-width: 9.5ch; text-align: center; }
+.rec-title:only-child { min-width: 0; text-align: left; } /* no arrows outside a single month */
+.rec-head .actions { margin-left: auto; display: flex; gap: 10px; }
+.ui-icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.btn:has(> .ui-icon) { gap: 8px; padding-left: 14px; }
+.btn.small { height: 34px; min-height: 34px; padding: 0 14px; font-size: 0.9375rem; gap: 6px; }
+.rec-bar { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; padding: 6px; border-radius: 28px; }
+.search-field { display: flex; align-items: center; gap: 8px; width: 280px; height: 40px; padding: 0 14px; border-radius: 999px; background: var(--fill); color: var(--ink-2); }
+.search-field:focus-within { box-shadow: 0 0 0 3px var(--focus); }
+.search-field input { all: unset; flex: 1; min-width: 0; height: 100%; color: var(--ink); font-size: 1rem; }
+.search-field input::placeholder { color: var(--ink-2); }
+.bar-sep { width: 0.5px; height: 24px; background: var(--rule); margin: 0 2px; }
+.count-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--ochre); color: #000; font-size: 0.75rem; font-weight: 700; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; }
+.filter-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 7px 0 14px; border-radius: 999px; font-size: 0.875rem; font-weight: 600; white-space: nowrap;
+  background: var(--ochre-wash); box-shadow: inset 0 0 0 1.5px var(--ochre); }
+.filter-chip .k { color: var(--ink-2); font-weight: 500; }
+.filter-chip button { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--ink); background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.filter-chip button:hover { background: color-mix(in srgb, var(--ink) 22%, transparent); }
+.filter-chip .ui-icon { width: 12px; height: 12px; stroke-width: 2.25; }
+.filter-pop { width: min(380px, calc(100vw - 16px)); max-height: min(560px, calc(100vh - 96px)); overflow-y: auto; padding: 16px; }
+.filter-pop fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.filter-pop fieldset + fieldset { margin-top: 14px; }
+.filter-pop legend { padding: 0; margin-bottom: 6px; font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); }
+.opt { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--fill); color: var(--ink); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: scale 220ms var(--ease-liquid); }
+.opt:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.opt:active { scale: 0.94; }
+.opt[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+.opt .key { width: 8px; height: 8px; }
+.filter-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding-top: 12px; }
+.filter-foot .link:disabled { color: var(--ink-2); cursor: default; text-decoration: none; }
+.rec-totals { display: flex; align-items: last baseline; gap: 12px; padding: 18px 2px 0; margin-bottom: 16px; max-width: 880px; min-height: 4.25rem; }
+.rec-totals dl { display: flex; gap: 28px; margin: 0; }
+.rec-totals dt { font-size: 0.875rem; font-weight: 600; color: var(--ink-2); }
+.rec-totals dd { margin: 0; font-size: 1.375rem; font-weight: 700; letter-spacing: -0.022em; font-variant-numeric: tabular-nums; }
+.rec-totals dd.pos { color: var(--income-text); }
+.rec-totals p { margin: 0 0 0 auto; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .tally { padding: 12px 0; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .tally strong { color: var(--ink); }
 
@@ -749,7 +788,8 @@ table.wgrid .gap { padding: 0 4px; box-shadow: inset 0 -3px var(--ochre); }
 @media (min-width: 721px) {
   /* toolbars float, sized to their controls; records and calendar stick like the dashboard */
   .period-bar, .filter-bar { width: fit-content; max-width: 100%; }
-  .filter-bar { position: sticky; top: var(--bar-h); z-index: 5; }
+  .filter-bar, .rec-bar { position: sticky; top: var(--bar-h); z-index: 5; }
+  .rec-bar { width: fit-content; max-width: 100%; }
   .calendar-page .filter-bar { margin-bottom: 20px; padding-right: 20px; }
 }
 @media (max-width: 1100px) {
@@ -766,6 +806,16 @@ table.wgrid .gap { padding: 0 4px; box-shadow: inset 0 -3px var(--ochre); }
   .rec-row { gap: 12px; padding: 10px 8px; }
   .rec-row + .rec-row::before { left: 60px; right: 8px; }
   .rec-ico { width: 40px; height: 40px; }
+  .rec-head { gap: 10px; }
+  .rec-head .stepper { order: 0; }
+  .rec-title { font-size: 1.375rem; }
+  .rec-head .seg { flex: 1; } .rec-head .seg button { flex: 1; }
+  .rec-head .actions { margin-left: 0; width: 100%; } .rec-head .actions .btn { flex: 1; justify-content: center; }
+  .rec-bar { border-radius: 24px; }
+  .search-field { width: 100%; }
+  .bar-sep { display: none; }
+  .rec-totals dl { gap: 18px; } .rec-totals dd { font-size: 1.125rem; }
+  .rec-totals { flex-wrap: wrap; }
   .tag.quiet { display: none; } /* One-off is the usual case; it stays editable in the record sheet */
   :root { --bar-h: 60px; --r-card: 22px; }
   .topbar { padding: 0 16px; gap: 12px; }
