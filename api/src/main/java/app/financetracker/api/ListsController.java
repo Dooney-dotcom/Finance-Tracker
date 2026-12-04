@@ -30,11 +30,12 @@ import org.springframework.web.server.ResponseStatusException;
 class ListsController {
 
 	private static final Pattern COLOR = Pattern.compile("^#[0-9a-f]{6}$");
+	private static final Pattern ICON = Pattern.compile("^[a-z]{1,16}$");
 
-	record Category(UUID id, String name, String kind, String color, int records) {}
+	record Category(UUID id, String name, String kind, String color, String icon, int records) {}
 	record Method(UUID id, String name, int records) {}
 	record Lists(List<Category> categories, List<Method> paymentMethods) {}
-	record CategoryIn(String name, String kind, String color) {}
+	record CategoryIn(String name, String kind, String color, String icon) {}
 	record MethodIn(String name) {}
 
 	private final UserDb db;
@@ -48,11 +49,11 @@ class ListsController {
 		UUID uid = user(jwt);
 		return db.run(jwt, s -> new Lists(
 			s.sql("""
-					select c.id, c.name, c.kind, c.color, count(t.id) from categories c
+					select c.id, c.name, c.kind, c.color, c.icon, count(t.id) from categories c
 					left join transactions t on t.category_id = c.id
 					where c.user_id = :uid group by c.id order by c.kind, lower(c.name)""")
 				.param("uid", uid)
-				.query((rs, i) -> new Category(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getInt(5))).list(),
+				.query((rs, i) -> new Category(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getInt(6))).list(),
 			s.sql("""
 					select p.id, p.name, count(t.id) from payment_methods p
 					left join transactions t on t.payment_method_id = p.id
@@ -68,19 +69,21 @@ class ListsController {
 	Map<String, UUID> createCategory(@AuthenticationPrincipal Jwt jwt, @RequestBody CategoryIn in) {
 		String name = name(in.name());
 		String color = color(in.color());
+		String icon = icon(in.icon());
 		if (!"expense".equals(in.kind()) && !"income".equals(in.kind())) throw bad("A category is for expenses or for income.");
 		UUID uid = user(jwt);
-		return unique(() -> Map.of("id", db.run(jwt, s -> s.sql("insert into categories (user_id, name, kind, color) values (:uid, :n, :k, :c) returning id")
-			.param("uid", uid).param("n", name).param("k", in.kind()).param("c", color).query(UUID.class).single())));
+		return unique(() -> Map.of("id", db.run(jwt, s -> s.sql("insert into categories (user_id, name, kind, color, icon) values (:uid, :n, :k, :c, :i) returning id")
+			.param("uid", uid).param("n", name).param("k", in.kind()).param("c", color).param("i", icon).query(UUID.class).single())));
 	}
 
 	@PutMapping("/categories/{id}")
 	void updateCategory(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @RequestBody CategoryIn in) {
 		String name = name(in.name());
 		String color = color(in.color());
+		String icon = icon(in.icon());
 		UUID uid = user(jwt);
-		found(unique(() -> db.run(jwt, s -> s.sql("update categories set name = :n, color = :c where id = :id and user_id = :uid")
-			.param("n", name).param("c", color).param("id", id).param("uid", uid).update())));
+		found(unique(() -> db.run(jwt, s -> s.sql("update categories set name = :n, color = :c, icon = coalesce(:i, icon) where id = :id and user_id = :uid")
+			.param("n", name).param("c", color).param("i", icon).param("id", id).param("uid", uid).update())));
 	}
 
 	/** Refuses while records use it, unless `reassignTo` names another category of the same kind to move them to. */
@@ -162,6 +165,13 @@ class ListsController {
 		String c = raw == null ? "" : raw.trim().toLowerCase();
 		if (!COLOR.matcher(c).matches()) throw bad("Pick a colour.");
 		return c;
+	}
+
+	/** Optional: null keeps the current icon on update, so clients that don't send one never clear it. */
+	private static String icon(String raw) {
+		if (raw == null || raw.isBlank()) return null;
+		if (!ICON.matcher(raw).matches()) throw bad("Pick an icon.");
+		return raw;
 	}
 
 	private static <T> T unique(java.util.function.Supplier<T> work) {

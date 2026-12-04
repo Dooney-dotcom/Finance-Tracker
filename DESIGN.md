@@ -235,9 +235,9 @@ Dark mode swaps every role to its `-dark` token: pure black ground, `#1c1c1e` ca
 
 ## Layout
 
-A centred page (max 1320px, 32px side padding; 12px on phones) under a 72px sticky top bar (60px on phones). Dashboard and Wealth use a 12-column board with 20px gaps (12px on phones); cards span fixed column ranges and collapse to full width at 1100px and 720px. Records is a toolbar over one card holding the table; Calendar is an 8fr/4fr split with a sticky day-detail column that stacks at 1100px.
+A centred page (max 1320px, 32px side padding; 12px on phones) under a 72px sticky top bar (60px on phones). Dashboard and Wealth use a 12-column board with 20px gaps (12px on phones); cards span fixed column ranges and collapse to full width at 1100px and 720px. Records is a toolbar over a feed of day cards (max 880px), one card per day with that day's total; Calendar is an 8fr/4fr split with a sticky day-detail column that stacks at 1100px.
 
-Toolbars sit sticky directly under the top bar and, above 720px, shrink to fit their controls rather than spanning the page. The record sheet is non-modal and docks right (440px), so the table stays usable beside it; on phones it becomes an inset full-screen sheet. On phones the nav leaves the top bar and becomes a floating bottom tab bar, 16px from the edges and above the safe area, and the page gains 96px of bottom padding to clear it. The records table reflows into two-line rows.
+Toolbars sit sticky directly under the top bar and, above 720px, shrink to fit their controls rather than spanning the page. The record sheet is non-modal and docks right (440px), so the table stays usable beside it; on phones it becomes an inset full-screen sheet. On phones the nav leaves the top bar and becomes a floating bottom tab bar, 16px from the edges and above the safe area, and the page gains 96px of bottom padding to clear it. Records rows keep their shape on phones; the tags wrap and the quiet "One-off" tag is hidden.
 
 Spacing steps by 4: 4, 8, 12, 16, 20, 24, 32. Card padding is 20/24/24 (18/18/20 on phones); stacks use 16px gaps; card-to-card is 20px.
 
@@ -264,7 +264,7 @@ Glass comes in two weights. **Regular glass** (`glass`, blur 10px, saturate 190%
 
 Everything is rounded; nothing is square. Controls are full capsules (999px): buttons, tabs, segments, chips, steppers, calendar days in the picker, filter selects and the search field. Cards are 24px (22px on phones), fields and notices 12px, and floating surfaces round more the larger they are: readout 16px, popover 22px, toolbar 28px (24px on phones), sheet 30px. Small inset elements step down: calendar month cells 14px, hover rows 10px, checkbox 6px. Borders are 0.5px hairlines in `rule`; the only drawn outlines are the planned-bill dashed capsule, the selected calendar day (2px `ink`) and swatch rings.
 
-Icons are stroked SVG on a 20px grid, 1.75 stroke, round caps and joins, `currentColor`. They appear on the phone tab bar (22px), stepper arrows and plan status, never as decoration.
+Icons are stroked SVG on a 20px grid, 1.75 stroke, round caps and joins, `currentColor`. They appear on the phone tab bar (22px), stepper arrows, plan status and as category icons, never as decoration. A record from a well-known merchant shows that brand's logo instead, on a white tile in both themes (logos are drawn for white), served by the API; logos under 48px are refused as too blurry, and a missing or failed logo falls back to the category icon. A category icon is drawn in that category's own colour on a 44px `fill` tile (12px radius) at the start of each record, and at 14px inside its category tag; a record with no category shows an orange "?" in an outlined tile. Users pick the icon from the drawn set in `icons.tsx`, next to the colour.
 
 ## Components
 
@@ -280,6 +280,7 @@ Soft capsules that press in.
 
 ### Chips
 - **Style:** `fill` capsule, caption type, tabular. `up` takes `expense-text`, `down` takes `ink-2`.
+- **Record tags:** the feed's category, avoidable and how-often fields are native selects dressed as 26px chips, so a fix stays one click. A missing value is `ochre-wash` with a 1px `ochre` ring and `ink` text, like an active filter. Avoidable carries a three-step bar (Yes fills `expense`, Partly two steps of `expense-soft`, No, shown as "Needed", fills `expected` green: the one place green means "fine" rather than "planned"); the usual "One-off" is an outlined chip with no fill.
 
 ### Cards / Containers
 - **Corner Style:** 24px (`card`).
@@ -302,7 +303,9 @@ Soft capsules that press in.
 - **Subtabs** (Records sections) are a segmented control styled as links.
 
 ### Toolbars
-Regular-glass capsules at 28px radius, sticky under the top bar, fit-content above 720px. The period toolbar holds the Day/Week/Month/Year segmented control, the stepper (36px round ghost buttons around the period label) and Today. The filter toolbar holds capsule selects and search; an active filter turns `ochre-wash` with a 1.5px `ochre` inset.
+Regular-glass capsules at 28px radius, sticky under the top bar, fit-content above 720px. The period toolbar holds the Day/Week/Month/Year segmented control, the stepper (36px round ghost buttons around the period label) and Today. On Calendar, the filter toolbar holds capsule selects and search; an active filter turns `ochre-wash` with a 1.5px `ochre` inset.
+
+Records has a two-tier header instead. The period is the page title (2rem, between the stepper arrows) with a Month / All time segmented control, and Import CSV and Add record sit at the right edge, outside any glass. Below, one sticky regular-glass bar holds search, an All / Expenses / Income segmented control and a **Filters** button that opens a strong-glass panel of option capsules (selected fills `ink`). Each active filter appears in the bar as a removable chip in the same `ochre-wash` treatment, and the Filters button carries an `ochre` count badge. Spent, Earned and Net sit under the bar as three Period-size figures.
 
 ### Chart readout
 A regular-glass card (16px radius, min 176px) that follows the cursor over a chart, listing series with 8px dots and tabular right-aligned values. Charts themselves are hand-drawn SVG reading colour tokens; text gets a 4px `paper` halo; income and expense planes overlap with `multiply` blending in light and none in dark. Every chart keeps a "table" disclosure below it.
