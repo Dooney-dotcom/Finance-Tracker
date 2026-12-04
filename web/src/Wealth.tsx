@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { api, ApiError, fmtDate, money, signed, supabase, today } from './lib'
-import { ChangeBars, Donut, Legend, TableView, TimeChart, type Part, type Row, type Seg, type Series } from './Charts'
+import { ChangeBars, Legend, TableView, TimeChart, type Part, type Row } from './Charts'
 import { ColorField, DateField, Loading, MonthField, Sk, SkPanel } from './Controls'
 import { Chevron } from './Dashboard'
 import { ListsSkeleton, SUGGESTED } from './Lists'
@@ -13,23 +13,31 @@ import {
 type Split = 'purpose' | 'class' | 'account'
 const SPLITS: [Split, string][] = [['purpose', 'Purpose'], ['class', 'Asset class'], ['account', 'Account']]
 const SAVED = 'var(--income)', MARKET = 'var(--ink)', UNKNOWN = 'var(--ink-3)'
-const SUBS = [['', 'Overview'], ['accounts', 'Accounts']] as const
+const SUBS = [['', 'Overview'], ['history', 'History'], ['accounts', 'Accounts']] as const
 
 const monthLong = (m: string) => fmtDate(m, { month: 'long', year: 'numeric' })
 const monthShort = (m: string) => fmtDate(m, { month: 'short' })
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
+
+type Ix = ReturnType<typeof index>
 
 export function WealthPage({ sub }: { sub: string }) {
   const [w, setW] = useState<Wealth | null>(null)
   const [error, setError] = useState<ApiError | null>(null)
   const [checkIn, setCheckIn] = useState<string | null>(null)
   const [editing, setEditing] = useState<Account | 'new' | null>(null)
+  const [pickedYear, setYear] = useState<number | null>(null)
+  const x = useMemo(() => (w ? index(w) : null), [w])
+  const thisMonth = today().slice(0, 8) + '01'
+  // Opens on the year of the latest check-in; the stepper then owns it, across Overview and History.
+  const year = pickedYear ?? +([...(x?.months ?? [])].sort().pop() ?? thisMonth).slice(0, 4)
 
   const load = useCallback(() => {
     api<Wealth>('/api/wealth').then((d) => { setW(d); setError(null) }).catch((e) => setError(e instanceof ApiError ? e : new ApiError(0)))
   }, [])
   useEffect(load, [load])
 
+  const recorded = x ? monthsOf(year).filter((m) => x.months.has(m)) : []
   return (
     <div className="page wealth-page">
       <nav className="subtabs" aria-label="Wealth sections">
@@ -42,11 +50,44 @@ export function WealthPage({ sub }: { sub: string }) {
             : <button className="btn" onClick={load}>Retry</button>}
         </div>
       )}
-      {!w && !error && (sub === 'accounts' ? <ListsSkeleton label="accounts" /> : <OverviewSkeleton />)}
-      {w && sub === '' && <Overview w={w} onCheckIn={setCheckIn} />}
+      {!w && !error && (sub === '' ? <OverviewSkeleton /> : <ListsSkeleton label={sub === 'history' ? 'balances' : 'accounts'} />)}
+      {w && x && sub !== 'accounts' && (w.accounts.length === 0 ? (
+        <div className="empty-tag wealth-empty">
+          <p>Add the places your money sits (current accounts, cash, savings, investments, pension) and you’ll check in once a month to see how it grows.</p>
+          <a className="btn primary" href="#/wealth/accounts">Add your accounts</a>
+        </div>
+      ) : (
+        <>
+          <YearBar x={x} year={year} onYear={setYear} thisMonth={thisMonth} onCheckIn={setCheckIn} />
+          {recorded.length === 0 ? (
+            <div className="empty-tag wealth-empty">
+              <p>No balances recorded in {year}.</p>
+              <button className="btn primary" onClick={() => setCheckIn(year === +thisMonth.slice(0, 4) ? thisMonth : `${year}-01-01`)}>Record balances</button>
+            </div>
+          ) : sub === 'history'
+            ? <div className="board"><Grid w={w} x={x} months={monthsOf(year)} latest={recorded[recorded.length - 1]} thisMonth={thisMonth} onCheckIn={setCheckIn} /></div>
+            : <Overview w={w} x={x} months={monthsOf(year)} recorded={recorded} />}
+        </>
+      ))}
       {w && sub === 'accounts' && <Accounts w={w} onEdit={setEditing} />}
       {w && checkIn && <CheckIn w={w} initial={checkIn} onClose={() => setCheckIn(null)} onSaved={() => { setCheckIn(null); load() }} />}
       {w && editing && <AccountPanel w={w} account={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
+    </div>
+  )
+}
+
+function YearBar({ x, year, onYear, thisMonth, onCheckIn }: { x: Ix; year: number; onYear: (y: number) => void; thisMonth: string; onCheckIn: (m: string) => void }) {
+  const due = !x.months.has(thisMonth)
+  return (
+    <div className="period-bar" role="toolbar" aria-label="Year">
+      <div className="stepper">
+        <button aria-label="Previous year" onClick={() => onYear(year - 1)}><Chevron dir="left" /></button>
+        <h1 className="period-label" aria-live="polite">{year}</h1>
+        <button aria-label="Next year" onClick={() => onYear(year + 1)}><Chevron dir="right" /></button>
+      </div>
+      <button className="btn primary push" onClick={() => onCheckIn(thisMonth)}>
+        {due ? <><span className="due" aria-hidden="true" />Check in {fmtDate(thisMonth, { month: 'long' })}</> : 'Monthly check-in'}
+      </button>
     </div>
   )
 }
@@ -57,109 +98,85 @@ export function WealthPage({ sub }: { sub: string }) {
 function OverviewSkeleton() {
   return (
     <Loading label="wealth">
-      <div className="period-bar"><Sk w={200} h="2.25rem" /><Sk w={280} h="2.5rem" /></div>
+      <div className="period-bar"><Sk w={200} h="2.25rem" /><Sk w={200} h="2.5rem" /></div>
       <div className="board sk-dash">
-        <section className="panel sk-panel hero">
-          <Sk w="40%" /><Sk w="60%" h="4.5rem" /><Sk w="45%" /><Sk w="35%" />
-          <Sk shape="block" h={24} />
-          <div className="sk-row"><Sk w="25%" h="2.5rem" /><Sk w="25%" h="2.5rem" /><Sk w="20%" h="2.5rem" /></div>
+        <section className="panel sk-panel w-lead">
+          <div className="sk-panel"><Sk w="40%" /><Sk w="70%" h="4.5rem" /><Sk w="45%" /><Sk w="35%" /><Sk shape="block" h={20} /></div>
+          <Sk shape="block" h={280} />
         </section>
-        <SkPanel className="trend" lines={0}><Sk shape="block" h={300} /></SkPanel>
-        <SkPanel className="w-alloc" lines={0}><div className="sk-row"><Sk shape="circle" w={180} /><div className="sk-panel grow"><Sk /><Sk w="70%" /><Sk w="50%" /></div></div></SkPanel>
-        <SkPanel className="w-change" lines={0}><Sk shape="block" h={220} /></SkPanel>
+        <SkPanel className="w-change" lines={0}><Sk shape="block" h={200} /></SkPanel>
+        <SkPanel className="w-alloc" lines={4} />
         <SkPanel className="w-emerg" />
-        <SkPanel className="w-invest" lines={0}><Sk shape="block" h={220} /></SkPanel>
-        <SkPanel className="w-grid" lines={5} />
+        <SkPanel className="w-invest" lines={5} />
       </div>
     </Loading>
   )
 }
 
-function Overview({ w, onCheckIn }: { w: Wealth; onCheckIn: (month: string) => void }) {
-  const thisMonth = today().slice(0, 8) + '01'
-  const x = useMemo(() => index(w), [w])
-  const [year, setYear] = useState(() => +([...x.months].sort().pop() ?? thisMonth).slice(0, 4))
+/** Net worth leads, beside its year; the answers behind it follow, then the investments. */
+function Overview({ w, x, months, recorded }: { w: Wealth; x: Ix; months: string[]; recorded: string[] }) {
   const [split, setSplit] = useState<Split>('purpose')
-  const months = monthsOf(year)
-  const recorded = months.filter((m) => x.months.has(m))
   const latest = recorded[recorded.length - 1]
-
-  if (w.accounts.length === 0) {
-    return (
-      <div className="empty-tag wealth-empty">
-        <p>Add the places your money sits (current accounts, cash, savings, investments, pension) and you’ll check in once a month to see how it grows.</p>
-        <a className="btn primary" href="#/wealth/accounts">Add your accounts</a>
-      </div>
-    )
-  }
-
   return (
-    <>
-      <div className="period-bar" role="toolbar" aria-label="Year and split">
-        <div className="stepper">
-          <button aria-label="Previous year" onClick={() => setYear(year - 1)}><Chevron dir="left" /></button>
-          <h1 className="period-label" aria-live="polite">{year}</h1>
-          <button aria-label="Next year" onClick={() => setYear(year + 1)}><Chevron dir="right" /></button>
-        </div>
-        <div className="seg" role="group" aria-label="Split charts by">
-          {SPLITS.map(([s, l]) => <button key={s} aria-pressed={split === s} onClick={() => setSplit(s)}>{l}</button>)}
-        </div>
-        <button className="btn primary push" onClick={() => onCheckIn(thisMonth)}>Monthly check-in</button>
-      </div>
-      {!latest ? (
-        <div className="empty-tag wealth-empty">
-          <p>No balances recorded in {year}.</p>
-          <button className="btn primary" onClick={() => onCheckIn(year === +thisMonth.slice(0, 4) ? thisMonth : `${year}-01-01`)}>Record balances</button>
-        </div>
-      ) : (
-        <div className="board">
-          <Hero x={x} month={latest} first={recorded[0]} />
-          <NetWorth w={w} x={x} months={months} latest={latest} split={split} />
-          <Allocation w={w} x={x} month={latest} split={split} />
-          <Changes x={x} months={months} latest={latest} />
-          <Emergency w={w} x={x} month={latest} />
-          <Investments w={w} x={x} months={months} month={latest} />
-          <Grid w={w} x={x} months={months} latest={latest} thisMonth={thisMonth} onCheckIn={onCheckIn} />
-        </div>
-      )}
-    </>
+    <div className="board">
+      <Lead x={x} months={months} latest={latest} first={recorded[0]} />
+      <Changes x={x} months={months} latest={latest} />
+      <Allocation w={w} x={x} month={latest} split={split} onSplit={setSplit} />
+      <Emergency w={w} x={x} month={latest} />
+      <Investments w={w} x={x} month={latest} />
+    </div>
   )
 }
 
-type Ix = ReturnType<typeof index>
-
-function Hero({ x, month, first }: { x: Ix; month: string; first: string }) {
-  const total = x.total(month)
-  const prev = prevMonth(month)
-  const missing = x.missing(month)
-  const lockedNow = x.total(month, (a) => locked(a, month))
-  const fromStart = first !== month ? total - x.total(first) : null
+function Lead({ x, months, latest, first }: { x: Ix; months: string[]; latest: string; first: string }) {
+  const total = x.total(latest)
+  const prev = prevMonth(latest)
+  const missing = x.missing(latest)
+  const lockedNow = x.total(latest, (a) => locked(a, latest))
+  // The year's growth counts from the December before when it was recorded, else from the year's first check-in.
+  const dec = prevMonth(months[0])
+  const base = x.months.has(dec) ? dec : first !== latest ? first : null
+  const shown = months.filter((m) => m <= latest)
+  const rows: Row[] = shown.map((m) => ({ label: monthShort(m), long: monthLong(m), values: [x.months.has(m) ? x.total(m) : null] }))
   return (
-    <section className="panel hero" aria-labelledby="w-hero-h">
-      <h2 id="w-hero-h" className="sr-only">Net worth</h2>
-      <span className="muted small">Net worth, {monthLong(month)}</span>
-      <span className="net-figure">{money(total)}</span>
-      {x.months.has(prev) && <p>{signed(total - x.total(prev))} since {fmtDate(prev, { month: 'long' })}</p>}
-      {fromStart != null && <p className="muted">{signed(fromStart)} since {fmtDate(first, { month: 'long' })}</p>}
-      {missing.length > 0 && (
-        <p className="attention">Incomplete: no balance for <strong>{missing.map((a) => a.name).join(', ')}</strong>.</p>
-      )}
-      <div className="stack-bar avail-bar" aria-hidden="true" hidden={total <= 0}>
-        <span style={{ flexGrow: total - lockedNow, background: 'var(--ink)' }} />
-        {lockedNow > 0 && <span style={{ flexGrow: lockedNow, background: 'var(--ink-3)' }} />}
+    <section className="panel w-lead" aria-labelledby="w-lead-h">
+      <div className="w-fig">
+        <h2 id="w-lead-h" className="sr-only">Net worth</h2>
+        <span className="muted small">Net worth, {monthLong(latest)}</span>
+        <span className="net-figure">{money(total)}</span>
+        {x.months.has(prev) && (
+          <p className={'delta ' + (total < x.total(prev) ? 'neg' : 'pos')}>{signed(total - x.total(prev))} <span className="muted">since {fmtDate(prev, { month: 'long' })}</span></p>
+        )}
+        {base && <p className="delta">{signed(total - x.total(base))} <span className="muted">{base === dec ? 'this year' : `since ${fmtDate(base, { month: 'long' })}`}</span></p>}
+        {missing.length > 0 && (
+          <p className="attention">Incomplete: no balance for <strong>{missing.map((a) => a.name).join(', ')}</strong>.</p>
+        )}
+        <div className="w-avail">
+          <div className="stack-bar" aria-hidden="true" hidden={total <= 0}>
+            <span style={{ flexGrow: total - lockedNow, background: 'var(--ink)' }} />
+            {lockedNow > 0 && <span style={{ flexGrow: lockedNow, background: 'var(--ink-3)' }} />}
+          </div>
+          <dl className="io">
+            <div><dt><i className="key" style={{ background: 'var(--ink)' }} />Available</dt><dd>{money(total - lockedNow)}</dd></div>
+            <div><dt><i className="key" style={{ background: 'var(--ink-3)' }} />Locked</dt><dd>{money(lockedNow)}</dd></div>
+            <div><dt>Liquid</dt><dd>{money(x.total(latest, liquid))}</dd></div>
+          </dl>
+        </div>
       </div>
-      <dl className="io">
-        <div><dt><i className="key" style={{ background: 'var(--ink)' }} />Available</dt><dd>{money(total - lockedNow)}</dd></div>
-        <div><dt><i className="key" style={{ background: 'var(--ink-3)' }} />Locked</dt><dd>{money(lockedNow)}</dd></div>
-        <div><dt>Liquid</dt><dd>{money(x.total(month, liquid))}</dd></div>
-      </dl>
+      <div className="w-trend">
+        <TimeChart rows={rows} series={[{ name: 'Net worth', color: 'var(--ink)' }]} mode="line" height={280} label="Net worth each month" />
+        <TableView caption="Net worth by month" head={['Month', 'Liquid', 'Invested', 'Total']}
+          rows={shown.map((m) => x.months.has(m)
+            ? [monthLong(m), money(x.total(m, liquid)), money(x.total(m, (a) => !liquid(a))), money(x.total(m))]
+            : [monthLong(m), '—', '—', '—'])} />
+      </div>
     </section>
   )
 }
 
-/** The groups a split produces, with the accounts in each. Only groups that hold something this year. */
-function groups(w: Wealth, x: Ix, months: string[], split: Split) {
-  const used = w.accounts.filter((a) => months.some((m) => x.get(a, m)))
+/** The groups a split produces, with the accounts in each. Only groups that hold something this month. */
+function groups(w: Wealth, x: Ix, month: string, split: Split) {
+  const used = w.accounts.filter((a) => x.get(a, month))
   if (split === 'account') return used.map((a) => ({ key: a.id!, label: a.name, color: a.color, accounts: [a] }))
   const keys = split === 'purpose' ? PURPOSES : ASSET_CLASSES
   return keys.map((k) => ({
@@ -168,43 +185,25 @@ function groups(w: Wealth, x: Ix, months: string[], split: Split) {
   })).filter((g) => g.accounts.length > 0)
 }
 
-function NetWorth({ w, x, months, latest, split }: { w: Wealth; x: Ix; months: string[]; latest: string; split: Split }) {
-  const gs = groups(w, x, months, split)
-  const series: Series[] = gs.map((g) => ({ name: g.label, color: g.color }))
-  const shown = months.filter((m) => m <= latest)
-  const rows: Row[] = shown.map((m) => {
-    const has = x.months.has(m)
-    return {
-      label: monthShort(m), long: has ? `${monthLong(m)} · ${money(x.total(m))}` : `${monthLong(m)} · not recorded`,
-      values: gs.map((g) => (has ? g.accounts.reduce((t, a) => t + (x.get(a, m)?.value ?? 0), 0) : null)),
-    }
-  })
-  return (
-    <section className="panel trend" aria-labelledby="w-nw-h">
-      <div className="panel-head"><h2 id="w-nw-h">Net worth by month</h2><Legend series={series} /></div>
-      <TimeChart rows={rows} series={series} mode="stack" label={`Net worth each month, split by ${split}`} />
-      <TableView caption="Net worth by month" head={['Month', ...gs.map((g) => g.label), 'Total']}
-        rows={shown.map((m, i) => [monthLong(m), ...rows[i].values.map((v) => (v == null ? '—' : money(v))), x.months.has(m) ? money(x.total(m)) : '—'])} />
-    </section>
-  )
-}
-
-function Allocation({ w, x, month, split }: { w: Wealth; x: Ix; month: string; split: Split }) {
-  const segs: Seg[] = groups(w, x, [month], split)
+function Allocation({ w, x, month, split, onSplit }: { w: Wealth; x: Ix; month: string; split: Split; onSplit: (s: Split) => void }) {
+  const segs = groups(w, x, month, split)
     .map((g) => ({ key: g.key, label: g.label, color: g.color, amount: g.accounts.reduce((t, a) => t + Math.max(0, x.get(a, month)?.value ?? 0), 0) }))
     .filter((s) => s.amount > 0).sort((a, b) => b.amount - a.amount)
   const total = segs.reduce((t, s) => t + s.amount, 0)
   return (
     <section className="panel w-alloc" aria-labelledby="w-alloc-h">
-      <div className="panel-head"><h2 id="w-alloc-h">Where it sits</h2><span className="muted small">{monthLong(month)}</span></div>
-      <div className="donut-col">
-        <Donut segs={segs} total={total} centre={<><span className="muted small">Total</span><strong>{money(total)}</strong></>} />
-        <ul className="legend vertical">
-          {segs.map((s) => <li key={s.key}><span className="key" style={{ background: s.color }} />{s.label} <b>{Math.round((s.amount / total) * 100)}%</b></li>)}
-        </ul>
+      <div className="panel-head">
+        <h2 id="w-alloc-h">Where it sits</h2>
+        <div className="seg" role="group" aria-label="Split by">
+          {SPLITS.map(([s, l]) => <button key={s} aria-pressed={split === s} onClick={() => onSplit(s)}>{l}</button>)}
+        </div>
       </div>
-      <TableView caption="Where the money sits" head={['Group', 'Amount', 'Share']}
-        rows={segs.map((s) => [s.label, money(s.amount), `${Math.round((s.amount / total) * 100)}%`])} />
+      <div className="stack-bar" aria-hidden="true">{segs.map((s) => <span key={s.key} style={{ flexGrow: s.amount, background: s.color }} />)}</div>
+      <ul className="alloc">
+        {segs.map((s) => (
+          <li key={s.key}><span className="key" style={{ background: s.color }} /><span>{s.label}</span><b>{money(s.amount)}</b><span className="muted">{Math.round((s.amount / total) * 100)}%</span></li>
+        ))}
+      </ul>
     </section>
   )
 }
@@ -219,22 +218,24 @@ function Changes({ x, months, latest }: { x: Ix; months: string[]; latest: strin
     return { label: monthShort(m), long: monthLong(m) + (c?.incomplete ? ' · incomplete' : ''), parts }
   })
   const known = changes.filter((c) => c != null)
+  const split = known.filter((c) => c.market != null)
+  const unknown = known.length - split.length
   const delta = known.reduce((t, c) => t + c.delta, 0)
-  const unknown = known.filter((c) => c.market == null).length
-  const market = known.reduce((t, c) => t + (c.market ?? 0), 0)
+  const market = split.reduce((t, c) => t + c.market!, 0)
+  const saved = split.reduce((t, c) => t + c.saved!, 0)
   return (
     <section className="panel w-change" aria-labelledby="w-ch-h">
       <div className="panel-head">
-        <h2 id="w-ch-h">What changed each month</h2>
+        <h2 id="w-ch-h">Saved or market?</h2>
         <Legend series={[{ name: 'Saved', color: SAVED }, { name: 'Market', color: MARKET }, ...(unknown ? [{ name: 'Split unknown', color: UNKNOWN }] : [])]} />
       </div>
       {known.length === 0 ? <p className="empty">Record two months in a row to see what changed.</p> : (
         <>
           <p className="summary">
             <strong>{signed(delta)}</strong> over {known.length} month{known.length > 1 ? 's' : ''}
-            {unknown < known.length && <>; the market added <strong>{signed(market)}</strong> where contributions are known</>}.
+            {split.length > 0 && <>: <strong>{signed(saved)}</strong> saved, <strong>{signed(market)}</strong> from the market{unknown > 0 && ' where it’s known'}</>}.
           </p>
-          <ChangeBars rows={rows} label="Change in net worth each month, split into money saved and market movement" />
+          <ChangeBars rows={rows} height={200} label="Change in net worth each month, split into money saved and market movement" />
           {unknown > 0 && (
             <p className="muted small">For {unknown} month{unknown > 1 ? 's' : ''} it’s not recorded what you put into your investments, so saved and market can’t be told apart. Add it in the month’s check-in.</p>
           )}
@@ -256,7 +257,7 @@ function Emergency({ w, x, month }: { w: Wealth; x: Ix; month: string }) {
       <div className="panel-head"><h2 id="w-em-h">Emergency fund</h2></div>
       {accs.length === 0 ? <p className="empty">No account is marked as your emergency fund. <a href="#/wealth/accounts">Choose one</a></p> : (
         <>
-          <p className="summary"><strong>{money(value)}</strong>{target ? <> of {money(target)} target</> : <> in {accs.map((a) => a.name).join(', ')}</>}</p>
+          <p className="summary"><strong>{money(value)}</strong>{target ? <> of {money(target)}</> : <> in {accs.map((a) => a.name).join(', ')}</>}</p>
           {target > 0 ? (
             <>
               <div className="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Emergency fund target reached">
@@ -271,47 +272,41 @@ function Emergency({ w, x, month }: { w: Wealth; x: Ix; month: string }) {
   )
 }
 
-function Investments({ w, x, months, month }: { w: Wealth; x: Ix; months: string[]; month: string }) {
-  const list = w.accounts.filter((a) => invested(a) && x.get(a, month))
-  const [pick, setPick] = useState<string | null>(null)
-  const sel = list.find((a) => a.id === pick) ?? list[0]
-  if (!sel) return null
-  const shown = months.filter((m) => m <= month)
-  const series: Series[] = [{ name: 'Value', color: sel.color }, { name: 'Put in', color: 'var(--ink-2)', dashed: true }]
-  const rows: Row[] = shown.map((m) => {
-    const b = x.get(sel, m)
-    return { label: monthShort(m), long: monthLong(m), values: [b?.value ?? null, b ? x.putIn(sel, m) : null] }
-  })
-  const unknown = list.filter((a) => x.putIn(a, month) == null)
+function Investments({ w, x, month }: { w: Wealth; x: Ix; month: string }) {
+  const list = w.accounts.filter((a) => invested(a) && x.get(a, month)).map((a) => ({ a, value: x.get(a, month)!.value, put: x.putIn(a, month) }))
+  if (list.length === 0) return null
+  const known = list.filter((r) => r.put != null)
+  const put = known.reduce((t, r) => t + r.put!, 0)
+  const gain = known.reduce((t, r) => t + r.value, 0) - put
+  const unknown = list.filter((r) => r.put == null)
   return (
     <section className="panel w-invest" aria-labelledby="w-inv-h">
       <div className="panel-head">
         <h2 id="w-inv-h">Investments</h2>
-        <label className="field inline"><span className="sr-only">Investment to chart</span>
-          <select value={sel.id} onChange={(e) => setPick(e.target.value)}>{list.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
-        </label>
+        {put > 0 && <span className={'chip ' + (gain < 0 ? 'neg' : 'pos')}>{signed(gain)} · {((gain / put) * 100).toFixed(1)}%{unknown.length ? ' where known' : ' overall'}</span>}
       </div>
-      <Legend series={series} />
-      <TimeChart rows={rows} series={series} mode="line" height={220} label={`${sel.name}: value against money put in`} />
-      <table className="gains">
-        <thead><tr><th scope="col">Investment</th><th scope="col">Value</th><th scope="col">Put in</th><th scope="col">Gain</th></tr></thead>
-        <tbody>
-          {list.map((a) => {
-            const v = x.get(a, month)!.value, p = x.putIn(a, month)
-            const g = p == null ? null : v - p
-            return (
-              <tr key={a.id}>
-                <th scope="row"><span className="key" style={{ background: a.color }} />{a.name}<span className="muted small"> · {a.assetClass}</span></th>
-                <td>{money(v)}</td>
-                <td>{p == null ? <span className="muted">Unknown</span> : money(p)}</td>
-                <td className={g == null ? '' : g < 0 ? 'neg' : 'pos'}>{g == null ? '—' : <>{signed(g)}{p ? <span className="muted small"> {(g / p * 100).toFixed(1)}%</span> : null}</>}</td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+      <div className="table-wrap">
+        <table className="gains">
+          <thead><tr><th scope="col">Investment</th><th scope="col">Value</th><th scope="col">Put in</th><th scope="col">Gain</th><th scope="col">Return</th></tr></thead>
+          <tbody>
+            {list.map(({ a, value, put }) => {
+              const g = put == null ? null : value - put
+              const cls = g == null ? '' : g < 0 ? 'neg' : 'pos'
+              return (
+                <tr key={a.id}>
+                  <th scope="row"><span className="key" style={{ background: a.color }} />{a.name}<span className="muted small"> · {a.assetClass}</span></th>
+                  <td>{money(value)}</td>
+                  <td className="muted">{put == null ? 'Unknown' : money(put)}</td>
+                  <td className={cls}>{g == null ? '—' : signed(g)}</td>
+                  <td className={cls}>{g == null || !put ? '—' : `${((g / put) * 100).toFixed(1)}%`}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
       {unknown.length > 0 && (
-        <p className="muted small">Gain needs what you put in: set it on {unknown.map((a) => a.name).join(', ')} in <a href="#/wealth/accounts">Accounts</a>, then note new contributions at each check-in.</p>
+        <p className="muted small">Gain needs what you put in: set it on {unknown.map((r) => r.a.name).join(', ')} in <a href="#/wealth/accounts">Accounts</a>, then note new contributions at each check-in.</p>
       )}
     </section>
   )

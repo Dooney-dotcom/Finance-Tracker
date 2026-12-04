@@ -27,7 +27,7 @@ export function RecordsPage({ sub }: { sub: string }) {
       {!lists && !error && (sub === 'categories' ? <ListsSkeleton label="categories" panels={2} />
         : sub === 'methods' ? <ListsSkeleton label="payment methods" />
         : sub === 'import' ? <Loading label="import"><Sk shape="block" className="card" h={240} /></Loading>
-        : <><div className="filter-bar"><Sk w={220} h="2.25rem" /></div><Sk h="2.75rem" /><p className="tally"><Sk w={260} /></p><RecordsSkeleton /></>)}
+        : <><div className="rec-head"><Sk w={280} h="2.25rem" /></div><div className="rec-bar"><Sk w={420} h="2.5rem" /></div><div className="rec-totals"><Sk w={320} h="2.5rem" /></div><RecordsSkeleton /></>)}
       {lists && sub === '' && <RecordsList lists={lists} onListsChanged={load} />}
       {lists && sub === 'categories' && <Categories lists={lists} onChange={load} />}
       {lists && sub === 'methods' && <Methods lists={lists} onChange={load} />}

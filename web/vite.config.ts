@@ -8,7 +8,7 @@ function csp(env: Record<string, string>): Plugin {
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self'",
-    "img-src 'self' data:", // data: = the TOTP QR code Supabase returns
+    `img-src 'self' data: ${env.VITE_API_URL}`, // data: = the TOTP QR code Supabase returns; the API serves brand logos
     "font-src 'self'",
     `connect-src ${env.VITE_SUPABASE_URL} ${env.VITE_API_URL}`,
     "base-uri 'none'",
